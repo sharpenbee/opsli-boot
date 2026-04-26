@@ -52,6 +52,8 @@ public enum SystemMsg implements BaseMsg {
     EXCEPTION_ROLE_ID_NOT_NULL(20201,"角色Id不可为空"),
     EXCEPTION_ROLE_PERMS_ERROR(20202,"角色权限设置失败"),
     EXCEPTION_ROLE_USED(20203,"角色删除失败, 被删除角色正在被其他用户使用"),
+    EXCEPTION_ROLE_ILLEGAL_PARAMETER(20204,"角色参数非法"),
+    EXCEPTION_ROLE_DISABLED(20205,"角色已停用，不允许分配给用户"),
 
 
 

@@ -28,5 +28,12 @@ import org.opsli.modulars.system.role.entity.SysRole;
  */
 public interface IRoleService extends CrudServiceInterface<SysRole, RoleModel> {
 
+    /**
+     * 变更角色状态
+     * @param roleId 角色ID
+     * @param enabled 是否启用
+     * @return boolean
+     */
+    boolean enableRole(String roleId, String enabled);
 
 }

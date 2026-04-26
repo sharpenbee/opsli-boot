@@ -33,6 +33,7 @@ import org.opsli.core.log.enums.OperationTypeEnum;
 import org.opsli.core.persistence.Page;
 import org.opsli.core.persistence.querybuilder.QueryBuilder;
 import org.opsli.core.persistence.querybuilder.WebQueryBuilder;
+import org.opsli.modulars.system.SystemMsg;
 import org.opsli.modulars.system.role.entity.SysRole;
 import org.opsli.modulars.system.role.service.IRoleService;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -209,6 +210,27 @@ public class RoleRestController extends BaseRestController<SysRole, RoleModel, I
     @Override
     public ResultWrapper<?> importExcel(MultipartHttpServletRequest request) {
         return super.importExcel(request);
+    }
+
+    /**
+     * 变更角色状态
+     * @param roleId 角色ID
+     * @param enabled 是否启用
+     * @return ResultWrapper
+     */
+    @Operation(summary = "变更角色状态")
+    @PreAuthorize("hasAuthority('system_role_enable')")
+    @OperateLogger(description = "变更角色状态",
+            module = ModuleEnum.MODULE_ROLE, operationType = OperationTypeEnum.UPDATE, db = true)
+    @Override
+    public ResultWrapper<?> enableRole(String roleId, String enabled) {
+        super.demoError();
+
+        boolean flag = IService.enableRole(roleId, enabled);
+        if(!flag){
+            return ResultWrapper.getCustomResultWrapper(SystemMsg.EXCEPTION_CHANGE_STATUS);
+        }
+        return ResultWrapper.getSuccessResultWrapper();
     }
 
 

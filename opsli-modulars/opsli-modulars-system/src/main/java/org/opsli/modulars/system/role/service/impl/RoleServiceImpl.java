@@ -18,10 +18,12 @@ package org.opsli.modulars.system.role.service.impl;
 import cn.hutool.core.collection.CollUtil;
 import cn.hutool.core.convert.Convert;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.google.common.collect.Lists;
 import org.apache.commons.lang3.StringUtils;
 import org.opsli.api.wrapper.system.role.RoleModel;
 import org.opsli.common.constants.MyBatisConstants;
+import org.opsli.common.enums.DictType;
 import org.opsli.common.exception.ServiceException;
 import org.opsli.common.utils.FieldUtil;
 import org.opsli.core.base.service.impl.CrudServiceImpl;
@@ -236,6 +238,28 @@ public class RoleServiceImpl extends CrudServiceImpl<RoleMapper, SysRole, RoleMo
         }
 
         return super.count(wrapper) == 0;
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean enableRole(String roleId, String enabled) {
+        if(!DictType.hasDict(DictType.NO_YES_YES.getType(), enabled)){
+            throw new ServiceException(SystemMsg.EXCEPTION_ROLE_ILLEGAL_PARAMETER);
+        }
+
+        RoleModel model = this.get(roleId);
+        if(model == null){
+            return false;
+        }
+
+        LambdaUpdateWrapper<SysRole> updateWrapper = new LambdaUpdateWrapper<>();
+        updateWrapper.set(SysRole::getEnable, enabled);
+        updateWrapper.eq(SysRole::getId, roleId);
+        if(this.update(updateWrapper)){
+            this.clearCache(Convert.toStrArray(roleId));
+            return true;
+        }
+        return false;
     }
 
 

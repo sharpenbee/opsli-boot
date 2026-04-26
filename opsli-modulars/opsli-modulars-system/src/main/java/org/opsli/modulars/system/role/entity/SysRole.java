@@ -42,6 +42,9 @@ public class SysRole extends BaseEntity {
     /** 标签 */
     private String label;
 
+    /** 是否启用 */
+    private String enable;
+
     /** 授权数据范围 */
     private String dataScope;
 

@@ -126,4 +126,15 @@ public interface RoleApi {
     @PostMapping("/importExcel")
     ResultWrapper<?> importExcel(MultipartHttpServletRequest request);
 
+    /**
+     * 变更角色状态
+     * @param roleId 角色ID
+     * @param enabled 是否启用
+     * @return ResultWrapper
+     */
+    @PostMapping("/enable")
+    ResultWrapper<?> enableRole(
+            @RequestParam(name = "roleId") String roleId,
+            @RequestParam(name = "enabled") String enabled);
+
 }

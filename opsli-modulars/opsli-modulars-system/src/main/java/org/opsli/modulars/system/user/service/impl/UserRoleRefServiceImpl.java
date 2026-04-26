@@ -301,6 +301,15 @@ public class UserRoleRefServiceImpl extends ServiceImpl<UserRoleRefMapper, SysUs
             throw new ServiceException(SystemMsg.EXCEPTION_USER_ID_NOT_NULL);
         }
 
+        if(model.getRoleIds() != null && model.getRoleIds().length > 0){
+            for (String roleId : model.getRoleIds()) {
+                RoleModel roleModel = iRoleService.get(roleId);
+                if(roleModel != null && StringUtils.equals(roleModel.getEnable(), DictType.NO_YES_NO.getValue())){
+                    throw new ServiceException(SystemMsg.EXCEPTION_ROLE_DISABLED);
+                }
+            }
+        }
+
         // 删除已有权限
         String userIdField = "user_id";
         QueryWrapper<SysUserRoleRef> wrapper = new QueryWrapper<>();
