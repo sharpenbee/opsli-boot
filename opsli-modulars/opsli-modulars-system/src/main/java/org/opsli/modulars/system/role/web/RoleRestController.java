@@ -219,7 +219,7 @@ public class RoleRestController extends BaseRestController<SysRole, RoleModel, I
      * @return ResultWrapper
      */
     @Operation(summary = "变更角色状态")
-    @PreAuthorize("hasAuthority('system_role_enable')")
+    @PreAuthorize("hasAuthority('system_role_update')")
     @OperateLogger(description = "变更角色状态",
             module = ModuleEnum.MODULE_ROLE, operationType = OperationTypeEnum.UPDATE, db = true)
     @Override
