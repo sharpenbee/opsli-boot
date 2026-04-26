@@ -60,6 +60,11 @@ public class RoleModel extends ApiWrapper {
     @ValidatorLenMax(1)
     private String label;
 
+    /** 是否启用 */
+    @Schema(description = "是否启用")
+    @ExcelIgnore
+    @ValidatorLenMax(1)
+    private String enable;
 
     /** 授权数据范围 */
     @Schema(description = "授权数据范围")
