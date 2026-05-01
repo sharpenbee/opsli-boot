@@ -20,10 +20,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.lang3.StringUtils;
 import org.opsli.api.base.result.ResultWrapper;
 import org.opsli.api.web.system.logs.OperationLogRestApi;
 import org.opsli.api.wrapper.system.logs.OperationLogModel;
+import org.opsli.api.wrapper.system.user.UserModel;
 import org.opsli.common.annotation.ApiRestController;
+import org.opsli.common.exception.ServiceException;
 import org.opsli.core.base.controller.BaseRestController;
 import org.opsli.core.log.annotation.OperateLogger;
 import org.opsli.core.log.enums.ModuleEnum;
@@ -31,6 +34,8 @@ import org.opsli.core.log.enums.OperationTypeEnum;
 import org.opsli.core.persistence.Page;
 import org.opsli.core.persistence.querybuilder.QueryBuilder;
 import org.opsli.core.persistence.querybuilder.WebQueryBuilder;
+import org.opsli.core.utils.UserUtil;
+import org.opsli.modulars.system.SystemMsg;
 import org.opsli.modulars.system.logs.entity.OperationLog;
 import org.opsli.modulars.system.logs.service.IOperationLogService;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -49,6 +54,16 @@ import java.util.Optional;
 public class OperationLogRestController extends BaseRestController<OperationLog, OperationLogModel, IOperationLogService>
     implements OperationLogRestApi {
 
+    /**
+     * 检查当前用户是否是超级管理员
+     * 操作日志仅限超级管理员查看
+     */
+    private void checkSuperAdminPermission() {
+        UserModel currUser = UserUtil.getUser();
+        if(currUser == null || !StringUtils.equals(UserUtil.SUPER_ADMIN, currUser.getUsername())){
+            throw new ServiceException(SystemMsg.EXCEPTION_LOCK_DATA);
+        }
+    }
 
     /**
     * 行为日志 查一条
@@ -59,6 +74,7 @@ public class OperationLogRestController extends BaseRestController<OperationLog,
     @PreAuthorize("hasAuthority('system_op_logs_select')")
     @Override
     public ResultWrapper<OperationLogModel> get(OperationLogModel model) {
+        this.checkSuperAdminPermission();
         // 如果系统内部调用 则直接查数据库
         if(model != null && model.getIzApi() != null && model.getIzApi()){
             model = IService.get(model);
@@ -77,6 +93,7 @@ public class OperationLogRestController extends BaseRestController<OperationLog,
     @PreAuthorize("hasAuthority('system_op_logs_select')")
     @Override
     public ResultWrapper<?> findPage(Integer pageNo, Integer pageSize, HttpServletRequest request) {
+        this.checkSuperAdminPermission();
 
         QueryBuilder<OperationLog> queryBuilder = new WebQueryBuilder<>(IService.getEntityClass(), request.getParameterMap());
         Page<OperationLog, OperationLogModel> page = new Page<>(pageNo, pageSize);
@@ -96,6 +113,7 @@ public class OperationLogRestController extends BaseRestController<OperationLog,
     @PreAuthorize("hasAuthority('system_op_logs_export')")
     @Override
     public ResultWrapper<String> exportExcelAuth(String type, HttpServletRequest request) {
+        this.checkSuperAdminPermission();
         Optional<String> certificateOptional =
                 super.excelExportAuth(type, OperationLogRestApi.SUB_TITLE, request);
         if(certificateOptional.isEmpty()){
@@ -115,6 +133,7 @@ public class OperationLogRestController extends BaseRestController<OperationLog,
             module = ModuleEnum.MODULE_OPERATION, operationType = OperationTypeEnum.SELECT, db = true)
     @Override
     public void exportExcel(String certificate, HttpServletResponse response) {
+        this.checkSuperAdminPermission();
         // 导出Excel
         super.excelExport(certificate, response);
     }
