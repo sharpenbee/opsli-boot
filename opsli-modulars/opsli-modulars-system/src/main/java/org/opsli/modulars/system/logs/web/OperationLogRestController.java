@@ -40,6 +40,7 @@ import org.opsli.modulars.system.logs.entity.OperationLog;
 import org.opsli.modulars.system.logs.service.IOperationLogService;
 import org.springframework.security.access.prepost.PreAuthorize;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -55,14 +56,36 @@ public class OperationLogRestController extends BaseRestController<OperationLog,
     implements OperationLogRestApi {
 
     /**
-     * 检查当前用户是否是超级管理员
-     * 操作日志仅限超级管理员查看
+     * 系统管理员角色编码
+     */
+    private static final String ADMIN_ROLE_CODE = "001";
+
+    /**
+     * 检查当前用户是否是系统管理员
+     * 操作日志仅限系统管理员查看
+     * 判断条件：
+     * 1. 用户是超级管理员用户名（保持向后兼容）
+     * 2. 用户拥有系统管理员角色（role_code = "001"）
      */
     private void checkSuperAdminPermission() {
         UserModel currUser = UserUtil.getUser();
-        if(currUser == null || !StringUtils.equals(UserUtil.SUPER_ADMIN, currUser.getUsername())){
-            throw new ServiceException(SystemMsg.EXCEPTION_LOCK_DATA);
+        if(currUser == null){
+            throw new ServiceException(SystemMsg.EXCEPTION_OPERATION_LOG_NOT_PERMISSION);
         }
+
+        // 方式1：检查是否是超级管理员用户名（保持向后兼容）
+        if(StringUtils.equals(UserUtil.SUPER_ADMIN, currUser.getUsername())){
+            return;
+        }
+
+        // 方式2：检查是否拥有系统管理员角色
+        List<String> roles = UserUtil.getUserRolesByUserId(currUser.getId());
+        if(roles != null && roles.contains(ADMIN_ROLE_CODE)){
+            return;
+        }
+
+        // 如果都不满足，抛出异常
+        throw new ServiceException(SystemMsg.EXCEPTION_OPERATION_LOG_NOT_PERMISSION);
     }
 
     /**
