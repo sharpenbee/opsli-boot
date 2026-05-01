@@ -68,6 +68,12 @@ public class OperationLog extends BaseEntity {
     /** 日志请求类型 */
     private String logType;
 
+    /** 请求地址 */
+    private String requestUri;
+
+    /** 请求IP */
+    private String remoteAddr;
+
 
     // ========================================
 

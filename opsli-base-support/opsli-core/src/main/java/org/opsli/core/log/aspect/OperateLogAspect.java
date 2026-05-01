@@ -24,6 +24,7 @@ import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
 import org.aspectj.lang.annotation.Pointcut;
 import org.aspectj.lang.reflect.MethodSignature;
+import org.opsli.common.utils.IPUtil;
 import org.opsli.common.utils.MessUtil;
 import org.opsli.core.base.dto.LoginUserDto;
 import org.opsli.core.holder.UserContextHolder;
@@ -35,8 +36,12 @@ import org.opsli.core.log.enums.LogScopeEnum;
 import org.opsli.core.utils.UserTokenUtil;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import jakarta.annotation.Resource;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -137,6 +142,16 @@ public class OperateLogAspect {
         operationLog.setOperationType(annotation.operationType().getValue());
         operationLog.setLogType(annotation.type().getValue());
         operationLog.setModuleId(annotation.module().getId());
+
+        // 获得请求信息
+        RequestAttributes requestAttributes = RequestContextHolder.getRequestAttributes();
+        if (requestAttributes != null) {
+            HttpServletRequest request = ((ServletRequestAttributes) requestAttributes).getRequest();
+            // 记录请求地址
+            operationLog.setRequestUri(request.getRequestURI());
+            // 记录请求IP
+            operationLog.setRemoteAddr(IPUtil.getClientAddressBySingle(request));
+        }
 
         // 当前Token
         Optional<String> tokenOptional = UserContextHolder.getToken();

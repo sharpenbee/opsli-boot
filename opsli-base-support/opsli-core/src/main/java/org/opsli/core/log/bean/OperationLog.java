@@ -81,4 +81,14 @@ public class OperationLog implements Serializable {
      */
     private String logType;
 
+    /**
+     * 请求地址
+     */
+    private String requestUri;
+
+    /**
+     * 请求IP
+     */
+    private String remoteAddr;
+
 }

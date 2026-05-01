@@ -127,6 +127,19 @@ public class OperationLogModel extends ApiWrapper {
     @ValidatorLenMax(8)
     private String logType;
 
+    /** 请求地址 */
+    @Schema(description = "请求地址")
+    @ExcelProperty(value = "请求地址", order = 13)
+    @ExcelInfo
+    @ValidatorLenMax(255)
+    private String requestUri;
+
+    /** 请求IP */
+    @Schema(description = "请求IP")
+    @ExcelProperty(value = "请求IP", order = 14)
+    @ExcelInfo
+    @ValidatorLenMax(128)
+    private String remoteAddr;
 
 
 }
