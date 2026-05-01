@@ -118,6 +118,11 @@ public enum SystemMsg implements BaseMsg {
      */
     EXCEPTION_OTHER_CRYPTO_UNIQUE(20800,"算法类型重复，该角色已存在"),
 
+    /**
+     * 操作日志
+     */
+    EXCEPTION_OPERATION_LOG_NOT_PERMISSION(20900,"操作日志仅限系统管理员查看"),
+
     ;
 
     private final int code;
