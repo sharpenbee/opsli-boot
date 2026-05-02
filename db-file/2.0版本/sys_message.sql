@@ -71,3 +71,33 @@ CREATE TABLE `sys_message` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='个人消息表';
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- ----------------------------
+-- Records of sys_menu - 公告管理和消息管理
+-- ----------------------------
+BEGIN;
+
+-- 公告管理菜单（父级：系统配置，父级ID为1）
+INSERT INTO `sys_menu` VALUES (1800000000000000001, 1, '0,1,1800000000000000001', '公告管理', NULL, 'bullhorn', '0,1', '1', 'announcement', 'views/modules/system/announcementManagement/index', NULL, 10, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+
+-- 公告管理权限按钮
+INSERT INTO `sys_menu` VALUES (1800000000000000002, 1800000000000000001, '0,1,1800000000000000001,1800000000000000002', '查看', 'system_announcement_select', NULL, '0,1', '2', NULL, NULL, NULL, 1, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+INSERT INTO `sys_menu` VALUES (1800000000000000003, 1800000000000000001, '0,1,1800000000000000001,1800000000000000003', '新增', 'system_announcement_insert', NULL, '0,1', '2', NULL, NULL, NULL, 2, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+INSERT INTO `sys_menu` VALUES (1800000000000000004, 1800000000000000001, '0,1,1800000000000000001,1800000000000000004', '修改', 'system_announcement_update', NULL, '0,1', '2', NULL, NULL, NULL, 3, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+INSERT INTO `sys_menu` VALUES (1800000000000000005, 1800000000000000001, '0,1,1800000000000000001,1800000000000000005', '删除', 'system_announcement_delete', NULL, '0,1', '2', NULL, NULL, NULL, 4, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+INSERT INTO `sys_menu` VALUES (1800000000000000006, 1800000000000000001, '0,1,1800000000000000001,1800000000000000006', '发布', 'system_announcement_publish', NULL, '0,1', '2', NULL, NULL, NULL, 5, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+INSERT INTO `sys_menu` VALUES (1800000000000000007, 1800000000000000001, '0,1,1800000000000000001,1800000000000000007', '导入', 'system_announcement_import', NULL, '0,1', '2', NULL, NULL, NULL, 6, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+INSERT INTO `sys_menu` VALUES (1800000000000000008, 1800000000000000001, '0,1,1800000000000000001,1800000000000000008', '导出', 'system_announcement_export', NULL, '0,1', '2', NULL, NULL, NULL, 7, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+
+-- 消息管理菜单（父级：系统配置，父级ID为1）
+INSERT INTO `sys_menu` VALUES (1800000000000000010, 1, '0,1,1800000000000000010', '消息管理', NULL, 'envelope', '0,1', '1', 'message', 'views/modules/system/messageManagement/index', NULL, 11, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+
+-- 消息管理权限按钮
+INSERT INTO `sys_menu` VALUES (1800000000000000011, 1800000000000000010, '0,1,1800000000000000010,1800000000000000011', '查看', 'system_message_select', NULL, '0,1', '2', NULL, NULL, NULL, 1, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+INSERT INTO `sys_menu` VALUES (1800000000000000012, 1800000000000000010, '0,1,1800000000000000010,1800000000000000012', '新增', 'system_message_insert', NULL, '0,1', '2', NULL, NULL, NULL, 2, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+INSERT INTO `sys_menu` VALUES (1800000000000000013, 1800000000000000010, '0,1,1800000000000000010,1800000000000000013', '修改', 'system_message_update', NULL, '0,1', '2', NULL, NULL, NULL, 3, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+INSERT INTO `sys_menu` VALUES (1800000000000000014, 1800000000000000010, '0,1,1800000000000000010,1800000000000000014', '删除', 'system_message_delete', NULL, '0,1', '2', NULL, NULL, NULL, 4, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+INSERT INTO `sys_menu` VALUES (1800000000000000015, 1800000000000000010, '0,1,1800000000000000010,1800000000000000015', '导入', 'system_message_import', NULL, '0,1', '2', NULL, NULL, NULL, 5, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+INSERT INTO `sys_menu` VALUES (1800000000000000016, 1800000000000000010, '0,1,1800000000000000010,1800000000000000016', '导出', 'system_message_export', NULL, '0,1', '2', NULL, NULL, NULL, 6, '0', '0', '0', 0, 1, NOW(), 1, NOW(), NOW());
+
+COMMIT;
