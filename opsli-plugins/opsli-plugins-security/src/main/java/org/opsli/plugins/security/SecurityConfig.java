@@ -17,7 +17,11 @@ package org.opsli.plugins.security;
 
 import cn.hutool.extra.spring.SpringUtil;
 import com.google.common.collect.Lists;
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.opsli.plugins.security.exception.handler.AccessDeniedHandlerImpl;
+import org.opsli.plugins.security.exception.handler.AuthenticationEntryPointImpl;
+import org.opsli.plugins.security.filter.JwtFilterProvider;
 import org.opsli.plugins.security.properties.AuthProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -29,19 +33,25 @@ import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
 
 import java.util.List;
 import java.util.Map;
 
 /**
- * Spring Security 基础配置类
- * 提供安全相关的基础 Bean 定义
+ * Spring Security 统一配置类
+ * 所有安全相关配置都集中在此模块
  * 
- * 注意：SecurityFilterChain 配置由依赖此模块的上层模块提供
- * 例如 opsli-core 模块中的配置类
+ * 依赖注入说明：
+ * - JwtFilterProvider 由上层模块（如 opsli-core）实现并提供
+ * - 使用构造函数注入确保 Spring 正确管理依赖顺序
  *
  * @author Pace
  * @date 2019/6/19 下午11:55
@@ -51,7 +61,70 @@ import java.util.Map;
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
 @EnableConfigurationProperties(AuthProperties.class)
+@AllArgsConstructor
 public class SecurityConfig {
+
+    private final AuthProperties authProperties;
+    private final AccessDeniedHandlerImpl accessDeniedHandler;
+    private final AuthenticationEntryPointImpl authenticationEntryPoint;
+    private final JwtFilterProvider jwtFilterProvider;
+
+    /**
+     * 配置安全过滤器链
+     */
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        log.info("Initializing SecurityFilterChain in opsli-plugins-security...");
+
+        http
+                .headers(headers -> headers
+                        .httpStrictTransportSecurity(HeadersConfigurer.HstsConfig::disable)
+                        .frameOptions(HeadersConfigurer.FrameOptionsConfig::disable)
+                )
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
+                .rememberMe(AbstractHttpConfigurer::disable);
+
+        this.initAuthorizeRequests(http);
+
+        log.info("SecurityFilterChain initialized successfully.");
+        return http.build();
+    }
+
+    /**
+     * 设置认证相关 URL 配置
+     */
+    private void initAuthorizeRequests(HttpSecurity http) throws Exception {
+        List<String> permitAll = authProperties.getUrlExclusion() != null
+                ? authProperties.getUrlExclusion().getPermitAll()
+                : null;
+
+        http.authorizeHttpRequests(authz -> {
+            if (permitAll != null && !permitAll.isEmpty()) {
+                String[] urlArray = permitAll.toArray(new String[0]);
+                log.info("Configuring public URLs: {}", (Object) urlArray);
+                authz.requestMatchers(urlArray).permitAll();
+            }
+            authz.anyRequest().authenticated();
+        });
+
+        if (jwtFilterProvider != null) {
+            log.info("Adding JWT filter from provider: {}", jwtFilterProvider.getClass().getName());
+            http.addFilterBefore(
+                    jwtFilterProvider.createJwtFilter(),
+                    jwtFilterProvider.getInsertBeforeFilter()
+            );
+        } else {
+            log.warn("No JwtFilterProvider found. JWT authentication will not be enabled.");
+        }
+
+        http.exceptionHandling(exceptions -> exceptions
+                .accessDeniedHandler(accessDeniedHandler)
+                .authenticationEntryPoint(authenticationEntryPoint)
+        );
+    }
 
     /**
      * 密码解析器
