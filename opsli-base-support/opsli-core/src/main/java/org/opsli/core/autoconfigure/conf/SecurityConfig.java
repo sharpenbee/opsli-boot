@@ -15,36 +15,94 @@
  */
 package org.opsli.core.autoconfigure.conf;
 
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.opsli.core.security.filter.JwtAuthenticationTokenFilter;
+import org.opsli.core.security.service.UidUserDetailDetailServiceImpl;
+import org.opsli.plugins.security.exception.handler.AccessDeniedHandlerImpl;
+import org.opsli.plugins.security.exception.handler.AuthenticationEntryPointImpl;
+import org.opsli.plugins.security.properties.AuthProperties;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import java.util.List;
 
 /**
- * 核心模块安全辅助配置
+ * Security 过滤器链配置
  * 
- * 注意：主安全配置已迁移到 opsli-plugins-security 模块的 SecurityConfig
- * 此类保留用于向后兼容，不包含实际的安全配置
+ * 注意：
+ * - @EnableWebSecurity 和 @EnableMethodSecurity 已在 opsli-plugins-security 模块中启用
+ * - AuthenticationManager 已在 opsli-plugins-security 模块中配置
+ * - 此类专注于 HttpSecurity 的具体配置
  *
  * @author Pace
  * @date  2025年05月31日17:02:33
  **/
 @Slf4j
+@AllArgsConstructor
 @Configuration("coreSecurityConfig")
 public class SecurityConfig {
 
+    private final AuthProperties authProperties;
+    private final AccessDeniedHandlerImpl accessDeniedHandler;
+    private final AuthenticationEntryPointImpl authenticationEntryPoint;
+    private final UidUserDetailDetailServiceImpl uidUserDetailDetailService;
+
     /**
-     * 主安全配置已迁移到 opsli-plugins-security 模块
-     * 
-     * 迁移内容包括：
-     * - SecurityFilterChain 配置
-     * - AuthenticationManager 配置
-     * - @EnableWebSecurity 注解
-     * - @EnableMethodSecurity 注解
-     * 
-     * 如需扩展安全配置，请：
-     * 1. 实现 JwtAuthenticationFilterProvider 接口来自定义 JWT 过滤器
-     * 2. 实现 AuthenticationProvider 接口来自定义认证逻辑
+     * 配置安全过滤器链
      */
-    public SecurityConfig() {
-        log.info("Core SecurityConfig loaded - Main security configuration is in opsli-plugins-security module");
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        log.info("Initializing SecurityFilterChain...");
+        
+        http
+                .headers(headers -> headers
+                        .httpStrictTransportSecurity(HeadersConfigurer.HstsConfig::disable)
+                        .frameOptions(HeadersConfigurer.FrameOptionsConfig::disable)
+                )
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
+                .rememberMe(AbstractHttpConfigurer::disable);
+
+        this.initAuthorizeRequests(http);
+
+        log.info("SecurityFilterChain initialized successfully.");
+        return http.build();
+    }
+
+    /**
+     * 设置认证相关 URL 配置
+     */
+    private void initAuthorizeRequests(HttpSecurity http) throws Exception {
+        List<String> permitAll = authProperties.getUrlExclusion() != null
+                ? authProperties.getUrlExclusion().getPermitAll()
+                : null;
+
+        http.authorizeHttpRequests(authz -> {
+            if (permitAll != null && !permitAll.isEmpty()) {
+                String[] urlArray = permitAll.toArray(new String[0]);
+                log.info("Configuring public URLs: {}", (Object) urlArray);
+                authz.requestMatchers(urlArray).permitAll();
+            }
+            authz.anyRequest().authenticated();
+        });
+
+        http.addFilterBefore(
+                new JwtAuthenticationTokenFilter(uidUserDetailDetailService),
+                UsernamePasswordAuthenticationFilter.class
+        );
+
+        http.exceptionHandling(exceptions -> exceptions
+                .accessDeniedHandler(accessDeniedHandler)
+                .authenticationEntryPoint(authenticationEntryPoint)
+        );
     }
 }

@@ -17,11 +17,7 @@ package org.opsli.plugins.security;
 
 import cn.hutool.extra.spring.SpringUtil;
 import com.google.common.collect.Lists;
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.opsli.plugins.security.exception.handler.AccessDeniedHandlerImpl;
-import org.opsli.plugins.security.exception.handler.AuthenticationEntryPointImpl;
-import org.opsli.plugins.security.filter.JwtAuthenticationFilterProvider;
 import org.opsli.plugins.security.properties.AuthProperties;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -33,22 +29,19 @@ import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
-import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
-import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
-import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
-import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
 import java.util.List;
 import java.util.Map;
 
 /**
- * Spring Security 主配置类
- * 统一管理所有安全相关配置
+ * Spring Security 基础配置类
+ * 提供安全相关的基础 Bean 定义
+ * 
+ * 注意：SecurityFilterChain 配置由依赖此模块的上层模块提供
+ * 例如 opsli-core 模块中的配置类
  *
  * @author Pace
  * @date 2019/6/19 下午11:55
@@ -58,64 +51,7 @@ import java.util.Map;
 @EnableWebSecurity
 @EnableMethodSecurity(prePostEnabled = true)
 @EnableConfigurationProperties(AuthProperties.class)
-@AllArgsConstructor
 public class SecurityConfig {
-
-    private final AuthProperties authProperties;
-    private final AccessDeniedHandlerImpl accessDeniedHandler;
-    private final AuthenticationEntryPointImpl authenticationEntryPoint;
-
-    /**
-     * 配置安全过滤器链
-     */
-    @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http
-                .headers(headers -> headers
-                        .httpStrictTransportSecurity(HeadersConfigurer.HstsConfig::disable)
-                        .frameOptions(HeadersConfigurer.FrameOptionsConfig::disable)
-                )
-                .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(session -> session
-                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
-                )
-                .rememberMe(AbstractHttpConfigurer::disable);
-
-        this.initAuthorizeRequests(http);
-
-        return http.build();
-    }
-
-    /**
-     * 设置认证相关 URL 配置
-     */
-    private void initAuthorizeRequests(HttpSecurity http) throws Exception {
-        List<String> permitAll = authProperties.getUrlExclusion() != null 
-                ? authProperties.getUrlExclusion().getPermitAll() 
-                : null;
-        
-        http.authorizeHttpRequests(authz -> {
-            if (permitAll != null && !permitAll.isEmpty()) {
-                String[] urlArray = permitAll.toArray(new String[0]);
-                authz.requestMatchers(urlArray).permitAll();
-            }
-            authz.anyRequest().authenticated();
-        });
-
-        Map<String, JwtAuthenticationFilterProvider> filterProviders = 
-                SpringUtil.getBeansOfType(JwtAuthenticationFilterProvider.class);
-        
-        if (!filterProviders.isEmpty()) {
-            filterProviders.values().forEach(provider -> {
-                http.addFilterBefore(provider.createFilter(), provider.getBeforeFilter());
-            });
-        }
-
-        http.exceptionHandling(exceptions -> exceptions
-                .accessDeniedHandler(accessDeniedHandler)
-                .authenticationEntryPoint(authenticationEntryPoint)
-        );
-    }
 
     /**
      * 密码解析器
@@ -130,6 +66,7 @@ public class SecurityConfig {
      */
     @Bean
     @Primary
+    @ConditionalOnMissingBean
     public AuthenticationManager authenticationManager() {
         return new LazyAuthenticationManager();
     }
