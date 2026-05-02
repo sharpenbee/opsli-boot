@@ -15,47 +15,171 @@
  */
 package org.opsli.plugins.security;
 
+import cn.hutool.extra.spring.SpringUtil;
+import com.google.common.collect.Lists;
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.opsli.plugins.security.exception.handler.AccessDeniedHandlerImpl;
+import org.opsli.plugins.security.exception.handler.AuthenticationEntryPointImpl;
+import org.opsli.plugins.security.filter.JwtAuthenticationFilterProvider;
 import org.opsli.plugins.security.properties.AuthProperties;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
+import java.util.List;
+import java.util.Map;
 
 /**
- * Redisson自动化配置
+ * Spring Security 主配置类
+ * 统一管理所有安全相关配置
  *
  * @author Pace
  * @date 2019/6/19 下午11:55
  */
 @Slf4j
-@Configuration("pluginSecurityConfig")  // 明确指定名称
+@Configuration("pluginSecurityConfig")
+@EnableWebSecurity
+@EnableMethodSecurity(prePostEnabled = true)
 @EnableConfigurationProperties(AuthProperties.class)
+@AllArgsConstructor
 public class SecurityConfig {
 
+    private final AuthProperties authProperties;
+    private final AccessDeniedHandlerImpl accessDeniedHandler;
+    private final AuthenticationEntryPointImpl authenticationEntryPoint;
+
     /**
-     * org.opsli.plugins.security.checker.DefaultPostAuthenticationChecks\
-     *   org.opsli.plugins.security.checker.DefaultPreAuthenticationChecks\
-     *   org.opsli.plugins.security.eventbus.SpringSecurityEventBus\
-     *   org.opsli.plugins.security.handler.AuthErrorHandler\
-     *   org.opsli.plugins.security.handler.AuthServiceErrorHandler\
-     *   org.opsli.plugins.security.handler.OtherErrorHandler\
-     *   org.opsli.plugins.security.handler.SecurityErrorHandler\
-     *   org.opsli.plugins.security.provider.EmailCodeAuthenticationProvider\
-     *   org.opsli.plugins.security.provider.EmailPasswordAuthenticationProvider\
-     *   org.opsli.plugins.security.provider.MobileCodeAuthenticationProvider\
-     *   org.opsli.plugins.security.provider.MobilePasswordAuthenticationProvider\
-     *   org.opsli.plugins.security.provider.UsernamePasswordAuthenticationProvider\
-     *   org.opsli.plugins.security.service.LoadUserDetailServiceFactory
-      */
+     * 配置安全过滤器链
+     */
+    @Bean
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+        http
+                .headers(headers -> headers
+                        .httpStrictTransportSecurity(HeadersConfigurer.HstsConfig::disable)
+                        .frameOptions(HeadersConfigurer.FrameOptionsConfig::disable)
+                )
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
+                )
+                .rememberMe(AbstractHttpConfigurer::disable);
+
+        this.initAuthorizeRequests(http);
+
+        return http.build();
+    }
+
+    /**
+     * 设置认证相关 URL 配置
+     */
+    private void initAuthorizeRequests(HttpSecurity http) throws Exception {
+        List<String> permitAll = authProperties.getUrlExclusion() != null 
+                ? authProperties.getUrlExclusion().getPermitAll() 
+                : null;
+        
+        http.authorizeHttpRequests(authz -> {
+            if (permitAll != null && !permitAll.isEmpty()) {
+                String[] urlArray = permitAll.toArray(new String[0]);
+                authz.requestMatchers(urlArray).permitAll();
+            }
+            authz.anyRequest().authenticated();
+        });
+
+        Map<String, JwtAuthenticationFilterProvider> filterProviders = 
+                SpringUtil.getBeansOfType(JwtAuthenticationFilterProvider.class);
+        
+        if (!filterProviders.isEmpty()) {
+            filterProviders.values().forEach(provider -> {
+                http.addFilterBefore(provider.createFilter(), provider.getBeforeFilter());
+            });
+        }
+
+        http.exceptionHandling(exceptions -> exceptions
+                .accessDeniedHandler(accessDeniedHandler)
+                .authenticationEntryPoint(authenticationEntryPoint)
+        );
+    }
 
     /**
      * 密码解析器
      */
     @Bean
-    public PasswordEncoder passwordEncoder(){
+    public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
-}
 
+    /**
+     * 主要的认证管理器 - 使用自定义的多Provider实现
+     */
+    @Bean
+    @Primary
+    public AuthenticationManager authenticationManager() {
+        return new LazyAuthenticationManager();
+    }
+
+    /**
+     * 延迟初始化的认证管理器，避免循环依赖
+     */
+    private static class LazyAuthenticationManager implements AuthenticationManager {
+
+        private volatile AuthenticationManager delegate;
+
+        @Override
+        public org.springframework.security.core.Authentication authenticate(
+                org.springframework.security.core.Authentication authentication)
+                throws org.springframework.security.core.AuthenticationException {
+
+            if (delegate == null) {
+                synchronized (this) {
+                    if (delegate == null) {
+                        delegate = createAuthenticationManager();
+                    }
+                }
+            }
+            return delegate.authenticate(authentication);
+        }
+
+        private AuthenticationManager createAuthenticationManager() {
+            Map<String, AuthenticationProvider> providerMap =
+                    SpringUtil.getBeansOfType(AuthenticationProvider.class);
+
+            List<AuthenticationProvider> authenticationProviderList =
+                    Lists.newArrayListWithCapacity(providerMap.size());
+
+            for (Map.Entry<String, AuthenticationProvider> providerEntry : providerMap.entrySet()) {
+                authenticationProviderList.add(providerEntry.getValue());
+            }
+
+            if (authenticationProviderList.isEmpty()) {
+                try {
+                    AuthenticationConfiguration authConfig =
+                            SpringUtil.getBean(AuthenticationConfiguration.class);
+                    return authConfig.getAuthenticationManager();
+                } catch (Exception e) {
+                    throw new RuntimeException("Failed to create default AuthenticationManager", e);
+                }
+            }
+
+            ProviderManager authenticationManager = new ProviderManager(authenticationProviderList);
+            authenticationManager.setEraseCredentialsAfterAuthentication(false);
+            return authenticationManager;
+        }
+    }
+}
